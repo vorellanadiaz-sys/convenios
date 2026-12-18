@@ -59,8 +59,19 @@ fieldset{border:1.5px solid var(--line);border-radius:8px;margin:18px 0 0;paddin
 legend{font:700 20px "Barlow Condensed",Impact,sans-serif;color:var(--ink);padding:0 6px}
 .pr{display:grid;grid-template-columns:2fr 1fr 3fr auto;gap:10px;align-items:end;margin-bottom:12px}
 .pls{margin:0;padding:0;list-style:none;min-width:240px}.pls li{margin-bottom:6px}
+.tabs{overflow-x:auto}.tab{white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:10px;padding:12px 14px}
+.kpi small,.calc small{display:block;color:var(--muted);font-weight:500}
+.kpi b{font:700 26px "Barlow Condensed",sans-serif;color:var(--ink)}
+.calc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:var(--tint);border-radius:8px;padding:12px 14px;margin-top:14px}
+.calc b{font:700 22px "Barlow Condensed",sans-serif;color:var(--acc)}
+.ex{color:var(--ok);font-weight:600}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:700;background:var(--tint);color:var(--ink)}
+#v-msg{min-height:24px;margin:14px 0 0;font-weight:500}#v-msg.err{color:var(--bad)}#v-msg.ok{color:var(--ok)}
 [hidden]{display:none!important}
-@media (max-width:640px){.grid,.bar,.pr{grid-template-columns:1fr}header img{height:56px}}
+@media (max-width:640px){.grid,.bar,.pr,.calc{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}header img{height:56px}}
 </style>
 </head>
 <body>
@@ -69,6 +80,7 @@ legend{font:700 20px "Barlow Condensed",Impact,sans-serif;color:var(--ink);paddi
 <div class="tabs" id="tabs" role="tablist">
 <button class="tab" role="tab" id="t-reg" aria-selected="true">Registrar convenio</button>
 <button class="tab" role="tab" id="t-bus" aria-selected="false">Buscar convenios</button>
+<button class="tab" role="tab" id="t-ven" aria-selected="false" hidden>Ventas de operativos</button>
 </div>
 
 <section id="v-login" class="card" hidden style="max-width:420px;margin:0 auto">
@@ -113,6 +125,40 @@ legend{font:700 20px "Barlow Condensed",Impact,sans-serif;color:var(--ink);paddi
 <thead><tr><th>N.º</th><th>RUT empresa</th><th>Nombre</th><th>Tipo</th><th>Inicio</th><th>Término</th><th>Estado</th><th>Prestaciones y descuentos</th><th>Convenio</th><th></th></tr></thead>
 <tbody id="tb"></tbody></table></div>
 </section>
+
+<section id="v-ven" hidden>
+<div class="kpis">
+<div class="kpi"><small>Total vendido</small><b id="k-m"></b></div>
+<div class="kpi"><small>Comisión total (10%)</small><b id="k-t"></b></div>
+<div class="kpi"><small>Ejecutivos (5%)</small><b id="k-e"></b></div>
+<div class="kpi"><small>Magnavida (5%)</small><b id="k-g"></b></div>
+</div>
+<div class="card"><h2>Registrar venta de operativo</h2>
+<div class="grid">
+<label>Fecha<input type="date" id="v-f"></label>
+<label>Ejecutivo de ventas<input id="v-e" list="v-dl" autocomplete="off"><datalist id="v-dl"></datalist></label>
+<label>Lugar del operativo<input id="v-l" autocomplete="off" placeholder="Colegio, empresa o municipalidad"></label>
+<label>Monto vendido (CLP)<input type="number" id="v-m" min="0" step="1" inputmode="numeric"></label>
+</div>
+<div class="calc" aria-live="polite">
+<div><small>Comisión total 10%</small><b id="c-t">$0</b></div>
+<div><small>Ejecutivo 5%</small><b id="c-e">$0</b></div>
+<div><small>Magnavida 5%</small><b id="c-g">$0</b></div>
+</div>
+<p id="v-msg" role="status"></p>
+<div class="actions"><button class="btn" id="v-add">Registrar venta</button></div>
+</div>
+<div class="bar2"><h2 style="margin:0">Ventas registradas</h2><span class="sp"></span>
+<select id="v-fe" aria-label="Filtrar por ejecutivo" style="max-width:240px"></select>
+<button class="btn ghost sm" id="v-xls">Descargar Excel</button><button class="btn ghost sm" id="v-pdf">Descargar PDF</button></div>
+<div class="scroll"><table style="min-width:820px">
+<thead><tr><th>Fecha</th><th>Ejecutivo</th><th>Lugar</th><th class="r">Monto vendido</th><th class="r">Comisión 10%</th><th class="r">Ejecutivo 5%</th><th class="r">Magnavida 5%</th><th></th></tr></thead>
+<tbody id="v-tb"></tbody><tfoot id="v-tf"></tfoot></table></div>
+<h2 style="margin-top:22px">Resumen por ejecutivo</h2>
+<div class="scroll"><table style="min-width:520px">
+<thead><tr><th>Ejecutivo</th><th class="r">Ventas</th><th class="r">Total vendido</th><th class="r">Comisión a pagar (5%)</th></tr></thead>
+<tbody id="v-rs"></tbody></table></div>
+</section>
 </main>
 <footer><a href="mailto:Convenios@magnavida.cl">Convenios@magnavida.cl</a><br><a href="#" id="b-out" hidden><small style="color:#fff">Cerrar sesión</small></a></footer>
 
@@ -144,10 +190,12 @@ function nextId(){return String(rows.reduce((a,r)=>Math.max(a,parseInt(r.id,10)|
 const SUPABASE_URL="https://uiiholwfkfmxngstzjde.supabase.co";
 const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVpaWhvbHdma2ZteG5nc3R6amRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NTAzNjQsImV4cCI6MjExMjUyNjM2NH0.1GfdiXCU3SkKKeLwzIMZlAbqbibvtrwuevnEjlZCpmE";
 const ENCARGADO_EMAIL="convenios@magnavida.cl";
+const ADMIN_EMAIL="convenios@magnavida.cl"; // único usuario que ve Ventas de operativos
+let isAdmin=false,vrows=[];
 let sb=null;
-const gate=on=>{$('#v-login').hidden=!on;$('#tabs').hidden=on;$('#b-out').hidden=on;if(on){$('#v-reg').hidden=true;$('#v-bus').hidden=true;$('#banner').hidden=true}};
+const gate=on=>{$('#v-login').hidden=!on;$('#tabs').hidden=on;$('#b-out').hidden=on;if(on){$('#v-reg').hidden=true;$('#v-bus').hidden=true;$('#v-ven').hidden=true;$('#banner').hidden=true}};
 function applyRole(){
- $('#t-reg').hidden=!canEdit;
+ $('#t-reg').hidden=!canEdit;$('#t-ven').hidden=!isAdmin;
  const b=$('#banner');b.hidden=canEdit;
  if(!canEdit)b.textContent='Modo consulta: puedes buscar, ver convenios y descargar listados, pero no registrar, editar ni eliminar.';
  show(canEdit?'reg':'bus');
@@ -157,15 +205,17 @@ async function load(){
  rows=data||[];loaded=true;paint();
 }
 async function onSession(s){
- if(!s){gate(true);return}
+ if(!s){vrows=[];isAdmin=false;gate(true);return}
  gate(false);
- canEdit=(s.user.email||'').toLowerCase()===ENCARGADO_EMAIL.toLowerCase();
+ const em=(s.user.email||'').toLowerCase();
+ canEdit=em===ENCARGADO_EMAIL.toLowerCase();isAdmin=em===ADMIN_EMAIL.toLowerCase();
  applyRole();
  await load();
+ if(isAdmin){await loadV();if(!sb._cv)sb._cv=sb.channel('vt').on('postgres_changes',{event:'*',schema:'public',table:'ventas'},loadV).subscribe()}
  if(!sb._ch)sb._ch=sb.channel('cv').on('postgres_changes',{event:'*',schema:'public',table:'convenios'},load).subscribe();
 }
 async function initStore(){
- if(!window.supabase||SUPABASE_URL.startsWith('PEGAR')){gate(true);$('#l-msg').textContent='Falta configurar la conexión (SUPABASE_URL y SUPABASE_KEY).';$('#b-login').disabled=true;return}
+ if(!window.supabase||SUPABASE_URL.startsWith('PEGAR')||SUPABASE_KEY.startsWith('PEGAR')){gate(true);$('#l-msg').textContent='Falta configurar la conexión (SUPABASE_URL y SUPABASE_KEY).';$('#b-login').disabled=true;return}
  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
  store={save:async(id,o)=>{const {error}=await sb.from('convenios').upsert({id,...o});if(error)throw new Error('No se pudo guardar: '+error.message)},
   del:async id=>{const {error}=await sb.from('convenios').delete().eq('id',id);if(error)throw error}};
@@ -281,8 +331,9 @@ $('#b-pdf').onclick=()=>{
 
 // Navegación y eventos
 function show(v){
- ['reg','bus'].forEach(k=>{$('#v-'+k).hidden=k!==v;$('#t-'+k).setAttribute('aria-selected',k===v)});
- if(v==='bus')paint();
+ if(v==='ven'&&!isAdmin)v='bus';
+ ['reg','bus','ven'].forEach(k=>{$('#v-'+k).hidden=k!==v;$('#t-'+k).setAttribute('aria-selected',k===v)});
+ if(v==='bus')paint();if(v==='ven')paintV();
 }
 $('#t-reg').onclick=()=>show('reg');$('#t-bus').onclick=()=>show('bus');
 $('#b-save').onclick=save;
@@ -299,7 +350,70 @@ $('#b-login').onclick=async()=>{
  if(error)$('#l-msg').textContent='Correo o contraseña incorrectos.';else $('#l-pass').value='';
 };
 $('#b-out').onclick=e=>{e.preventDefault();sb.auth.signOut()};
-gate(true);resetForm();initStore();
+gate(true);const clp=n=>'$'+Math.round(n).toLocaleString('es-CL');
+const calcV=m=>{const t=Math.round(m*.10),e=Math.round(m*.05);return{t,e,g:t-e}};
+const sumV=L=>L.reduce((a,r)=>{a.m+=r.monto;a.t+=r.comision_total;a.e+=r.comision_ejecutivo;a.g+=r.comision_magnavida;return a},{m:0,t:0,e:0,g:0});
+const vmsg=(t,c)=>{const m=$('#v-msg');m.textContent=t;m.className=c||''};
+const vList=()=>vrows.filter(r=>!$('#v-fe').value||r.ejecutivo===$('#v-fe').value);
+async function loadV(){
+ const {data,error}=await sb.from('ventas').select('*').order('fecha',{ascending:false});
+ if(error){vmsg('No se pudieron cargar las ventas: '+error.message,'err');return}
+ vrows=data||[];paintV();
+}
+function paintV(){
+ if(!isAdmin)return;
+ const names=[...new Set(vrows.map(r=>r.ejecutivo))].sort(),sel=$('#v-fe').value;
+ $('#v-fe').innerHTML='<option value="">Todos los ejecutivos</option>'+names.map(n=>'<option>'+esc(n)+'</option>').join('');
+ $('#v-fe').value=names.includes(sel)?sel:'';
+ $('#v-dl').innerHTML=names.map(n=>'<option value="'+esc(n)+'">').join('');
+ const L=vList(),S=sumV(L);
+ $('#k-m').textContent=clp(S.m);$('#k-t').textContent=clp(S.t);$('#k-e').textContent=clp(S.e);$('#k-g').textContent=clp(S.g);
+ $('#v-tb').innerHTML=L.length?L.map(r=>'<tr><td>'+dmy(r.fecha)+'</td><td>'+esc(r.ejecutivo)+'</td><td>'+esc(r.lugar)+'</td><td class="r">'+clp(r.monto)+'</td><td class="r">'+clp(r.comision_total)+'</td><td class="r ex">'+clp(r.comision_ejecutivo)+'</td><td class="r">'+clp(r.comision_magnavida)+'</td><td><button class="btn ghost sm" data-vd="'+r.id+'">Eliminar</button></td></tr>').join(''):'<tr><td colspan="8" class="empty">Aún no hay ventas registradas.</td></tr>';
+ $('#v-tf').innerHTML='<tr><td colspan="3">Total</td><td class="r">'+clp(S.m)+'</td><td class="r">'+clp(S.t)+'</td><td class="r">'+clp(S.e)+'</td><td class="r">'+clp(S.g)+'</td><td></td></tr>';
+ const by={};L.forEach(r=>{(by[r.ejecutivo]=by[r.ejecutivo]||[]).push(r)});
+ $('#v-rs').innerHTML=Object.keys(by).sort().map(n=>{const s=sumV(by[n]);return '<tr><td>'+esc(n)+'</td><td class="r">'+by[n].length+'</td><td class="r">'+clp(s.m)+'</td><td class="r ex">'+clp(s.e)+'</td></tr>'}).join('');
+}
+function vlive(){const c=calcV(+$('#v-m').value||0);$('#c-t').textContent=clp(c.t);$('#c-e').textContent=clp(c.e);$('#c-g').textContent=clp(c.g)}
+$('#v-m').addEventListener('input',vlive);$('#v-fe').addEventListener('change',paintV);
+$('#v-f').value=hoy();
+$('#v-add').onclick=async()=>{
+ const fecha=$('#v-f').value,ej=$('#v-e').value.trim(),lu=$('#v-l').value.trim(),m=Math.round(+$('#v-m').value);
+ if(!fecha||!ej||!lu||!(m>0))return vmsg('Completa fecha, ejecutivo, lugar y un monto mayor a cero.','err');
+ const c=calcV(m),b=$('#v-add');b.disabled=true;vmsg('Guardando…');
+ const {error}=await sb.from('ventas').insert({fecha,ejecutivo:ej,lugar:lu,monto:m,comision_total:c.t,comision_ejecutivo:c.e,comision_magnavida:c.g});
+ b.disabled=false;
+ if(error)return vmsg('No se pudo guardar: '+error.message,'err');
+ ['#v-e','#v-l','#v-m'].forEach(s=>$(s).value='');vlive();
+ vmsg('Venta registrada. Comisión del ejecutivo: '+clp(c.e)+'.','ok');await loadV();
+};
+$('#v-tb').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-vd]');if(!b||!confirm('¿Eliminar esta venta? Esta acción no se puede deshacer.'))return;
+ const {error}=await sb.from('ventas').delete().eq('id',b.dataset.vd);
+ if(error)alert('No se pudo eliminar: '+error.message);else loadV();
+});
+const VH=['Fecha','Ejecutivo','Lugar','Monto vendido','Comisión 10%','Ejecutivo 5%','Magnavida 5%'];
+const vTabla=()=>vList().map(r=>[dmy(r.fecha),r.ejecutivo,r.lugar,r.monto,r.comision_total,r.comision_ejecutivo,r.comision_magnavida]);
+$('#t-ven').onclick=()=>show('ven');
+$('#v-xls').onclick=()=>{
+ if(!window.XLSX)return alert('No se pudo cargar el generador de Excel. Revisa tu conexión.');
+ const ws=XLSX.utils.aoa_to_sheet([VH,...vTabla()]);ws['!cols']=[12,22,34,15,15,15,15].map(w=>({wch:w}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Ventas');
+ saveFile('ventas-operativos-'+stamp()+'.xlsx',XLSX.write(wb,{type:'array',bookType:'xlsx'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+};
+$('#v-pdf').onclick=()=>{
+ if(!window.jspdf)return alert('No se pudo cargar el generador de PDF. Revisa tu conexión.');
+ const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),S=sumV(vList());
+ try{doc.addImage(LOGO,'PNG',14,8,52,19.9)}catch(e){}
+ doc.setFontSize(16);doc.setTextColor(23,71,166);doc.text('Ventas de operativos y comisiones',14,35);
+ doc.setFontSize(10);doc.setTextColor(90,104,145);doc.text('Emitido el '+dmy(hoy()),14,41);
+ doc.autoTable({head:[VH],body:vTabla().map(r=>[r[0],r[1],r[2],clp(r[3]),clp(r[4]),clp(r[5]),clp(r[6])]),
+  foot:[['Total','','',clp(S.m),clp(S.t),clp(S.e),clp(S.g)]],startY:46,styles:{fontSize:9},headStyles:{fillColor:[23,71,166]},footStyles:{fillColor:[234,240,251],textColor:[13,37,87]},
+  didDrawPage:()=>{doc.setFontSize(9);doc.setTextColor(23,71,166);doc.text('Convenios@magnavida.cl',148.5,203,{align:'center'})}});
+ saveFile('ventas-operativos-'+stamp()+'.pdf',doc.output('arraybuffer'),'application/pdf');
+};
+$('#b-padd').onclick=()=>{$('#pl').appendChild(prRow());prBtn()};
+$('#pl').addEventListener('click',e=>{const b=e.target.closest('.p-x');if(b){b.closest('.pr').remove();prBtn()}});
+resetForm();initStore();
 </script>
 </body>
 </html>
