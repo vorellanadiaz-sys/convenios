@@ -200,6 +200,11 @@ function applyRole(){
  if(!canEdit)b.textContent='Modo consulta: puedes buscar, ver convenios y descargar listados, pero no registrar, editar ni eliminar.';
  show(canEdit?'reg':'bus');
 }
+async function freshId(){
+ const {data,error}=await sb.from('convenios').select('id');
+ if(error)throw new Error('No se pudo obtener el número de convenio: '+error.message);
+ return String((data||[]).reduce((a,r)=>Math.max(a,parseInt(r.id,10)||0),0)+1).padStart(4,'0');
+}
 async function load(){
  const {data}=await sb.from('convenios').select('*');
  rows=data||[];loaded=true;paint();
@@ -217,7 +222,7 @@ async function onSession(s){
 async function initStore(){
  if(!window.supabase||SUPABASE_URL.startsWith('PEGAR')||SUPABASE_KEY.startsWith('PEGAR')){gate(true);$('#l-msg').textContent='Falta configurar la conexión (SUPABASE_URL y SUPABASE_KEY).';$('#b-login').disabled=true;return}
  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
- store={save:async(id,o)=>{const {error}=await sb.from('convenios').upsert({id,...o});if(error)throw new Error('No se pudo guardar: '+error.message)},
+ store={save:async(id,o,isNew)=>{const q=isNew?sb.from('convenios').insert({id,...o}):sb.from('convenios').update(o).eq('id',id);const {error}=await q;if(error)throw new Error(error.code==='23505'?'Ese número de convenio ya existe. Pulsa Guardar de nuevo para obtener el siguiente.':'No se pudo guardar: '+error.message)},
   del:async id=>{const {error}=await sb.from('convenios').delete().eq('id',id);if(error)throw error}};
  sb.auth.onAuthStateChange((_e,s)=>{setTimeout(()=>onSession(s),0)});
  const {data}=await sb.auth.getSession();onSession(data.session);
@@ -268,11 +273,11 @@ async function save(){
  const b=$('#b-save');b.disabled=true;say('Guardando…');
  try{
   const prev=editing&&rows.find(r=>r.id===editing);
-  const id=editing||nextId();
+  const id=editing||await freshId();
   const adj=f?await upload(f):(prev?prev.adj||null:null);
-  await store.save(id,{numero:'CV-'+id,rut,nombre:nom,prestaciones:pr.map(p=>({nombre:p.nombre,desc:+p.desc,beneficios:p.beneficios})),tipo:$('#f-tipo').value,estado:$('#f-est').value,inicio:ini,fin,adj});
+  await store.save(id,{numero:'CV-'+id,rut,nombre:nom,prestaciones:pr.map(p=>({nombre:p.nombre,desc:+p.desc,beneficios:p.beneficios})),tipo:$('#f-tipo').value,estado:$('#f-est').value,inicio:ini,fin,adj},!editing);
   const warn=$('#f-est').value==='Vigente'&&fin<hoy();
-  const was=editing;resetForm();
+  const was=editing;await load();resetForm();
   say((was?'Cambios guardados.':'Convenio CV-'+id+' registrado.')+(warn?' Atención: la fecha de término ya pasó, por eso figura como No vigente.':''),warn?'err':'ok');
  }catch(e){say(e.message||'No se pudo guardar. Intenta de nuevo.','err')}
  b.disabled=false;
